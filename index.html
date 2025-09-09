@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>To‑Do List — Single‑File Web App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      .drag-ghost {
+        opacity: 0.5;
+      }
+    </style>
+  </head>
+  <body
+    class="bg-neutral-50 text-neutral-900 dark:bg-neutral-900 dark:text-neutral-100 min-h-screen"
+  >
+    <div class="max-w-3xl mx-auto px-4 py-8">
+      <header class="mb-6 flex items-center justify-between gap-4">
+        <h1 class="text-3xl font-bold tracking-tight">✅ To‑Do</h1>
+        <div class="flex items-center gap-2">
+          <button
+            id="exportBtn"
+            class="px-3 py-2 rounded-xl bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-sm"
+          >
+            Export
+          </button>
+          <label
+            class="px-3 py-2 rounded-xl bg-neutral-200 hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-sm cursor-pointer"
+          >
+            Import
+            <input
+              id="importInput"
+              type="file"
+              accept="application/json"
+              class="hidden"
+            />
+          </label>
+          <button
+            id="clearCompletedBtn"
+            class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm"
+          >
+            Clear completed
+          </button>
+        </div>
+      </header>
+
+      <section class="mb-5 grid gap-3 md:grid-cols-[1fr_auto_auto]">
+        <input
+          id="newTitle"
+          type="text"
+          placeholder="Add a task… (e.g. Buy milk)"
+          class="w-full px-4 py-3 rounded-2xl bg-white dark:bg-neutral-800 shadow focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <input
+          id="newDue"
+          type="date"
+          class="px-4 py-3 rounded-2xl bg-white dark:bg-neutral-800 shadow focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <select
+          id="newPriority"
+          class="px-4 py-3 rounded-2xl bg-white dark:bg-neutral-800 shadow focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="medium">Priority: Medium</option>
+          <option value="high">Priority: High</option>
+          <option value="low">Priority: Low</option>
+        </select>
+        <button
+          id="addBtn"
+          class="md:col-span-3 px-4 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-medium"
+        >
+          Add Task
+        </button>
+      </section>
+
+      <section class="mb-4 flex flex-wrap items-center gap-2">
+        <div
+          class="flex gap-2 bg-neutral-200 dark:bg-neutral-800 p-1 rounded-2xl"
+        >
+          <button
+            data-filter="all"
+            class="filterBtn px-3 py-1.5 rounded-xl text-sm font-medium bg-white dark:bg-neutral-700"
+          >
+            All
+          </button>
+          <button
+            data-filter="active"
+            class="filterBtn px-3 py-1.5 rounded-xl text-sm font-medium"
+          >
+            Active
+          </button>
+          <button
+            data-filter="completed"
+            class="filterBtn px-3 py-1.5 rounded-xl text-sm font-medium"
+          >
+            Completed
+          </button>
+        </div>
+        <div class="relative ml-auto">
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Search…"
+            class="pl-10 pr-3 py-2 rounded-2xl bg-white dark:bg-neutral-800 shadow focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <svg
+            class="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 opacity-70"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-3.5-3.5" />
+          </svg>
+        </div>
+      </section>
+
+      <section id="stats" class="mb-3 text-sm opacity-80">
+        0 items — 0 remaining
+      </section>
+
+      <ul id="list" class="grid gap-2"></ul>
+
+      <footer class="mt-8 text-xs opacity-70">
+        <p>
+          Tips: Double‑click a task to edit. Drag to reorder. Press
+          <kbd>Enter</kbd> to save, <kbd>Esc</kbd> to cancel. Data is saved
+          locally in your browser.
+        </p>
+      </footer>
+    </div>
+
+    <template id="itemTemplate">
+      <li
+        class="group bg-white dark:bg-neutral-800 rounded-2xl shadow p-3 flex items-center gap-3"
+        draggable="true"
+      >
+        <button
+          class="handle cursor-grab opacity-60 hover:opacity-100"
+          title="Drag to reorder"
+          aria-label="Drag to reorder"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="7" r="1.5" />
+            <circle cx="5" cy="12" r="1.5" />
+            <circle cx="5" cy="17" r="1.5" />
+            <circle cx="12" cy="7" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="12" cy="17" r="1.5" />
+            <circle cx="19" cy="7" r="1.5" />
+            <circle cx="19" cy="12" r="1.5" />
+            <circle cx="19" cy="17" r="1.5" />
+          </svg>
+        </button>
+        <input type="checkbox" class="toggle w-5 h-5 accent-blue-600" />
+        <div class="flex-1 min-w-0">
+          <div class="title font-medium break-words"></div>
+          <div class="meta text-xs opacity-70"></div>
+        </div>
+        <span
+          class="badge text-xs px-2 py-1 rounded-lg bg-neutral-200 dark:bg-neutral-700"
+        ></span>
+        <button
+          class="edit opacity-0 group-hover:opacity-100 transition px-2 py-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700"
+        >
+          Edit
+        </button>
+        <button
+          class="delete opacity-0 group-hover:opacity-100 transition px-2 py-1 rounded-lg hover:bg-neutral-200 dark:hover:bg-neutral-700 text-red-600"
+        >
+          Delete
+        </button>
+      </li>
+    </template>
+
+    <script>
+      const STORAGE_KEY = "todoapp:v1";
+      const $ = (s, el = document) => el.querySelector(s);
+      const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+
+      const state = {
+        todos: [],
+        filter: "all",
+        search: "",
+      };
+
+      function uid() {
+        return Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
+
+      function save() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state.todos = parsed.todos || [];
+            state.filter = parsed.filter || "all";
+            state.search = parsed.search || "";
+          }
+        } catch (e) {
+          console.error("Failed to load", e);
+        }
+      }
+
+      function fmtDate(iso) {
+        if (!iso) return "";
+        const d = new Date(iso + "T00:00:00");
+        return d.toLocaleDateString();
+      }
+
+      function recompute() {
+        const total = state.todos.length;
+        const remaining = state.todos.filter((t) => !t.completed).length;
+        $("#stats").textContent = `${total} item${
+          total !== 1 ? "s" : ""
+        } — ${remaining} remaining`;
+        $$(".filterBtn").forEach((btn) => {
+          if (btn.dataset.filter === state.filter) {
+            btn.classList.add("bg-white", "dark:bg-neutral-700");
+          } else {
+            btn.classList.remove("bg-white", "dark:bg-neutral-700");
+          }
+        });
+      }
+
+      function priorityLabel(p) {
+        return p.charAt(0).toUpperCase() + p.slice(1);
+      }
+
+      function render() {
+        const ul = $("#list");
+        ul.innerHTML = "";
+        const q = state.search.trim().toLowerCase();
+        let items = state.todos;
+        if (state.filter === "active")
+          items = items.filter((t) => !t.completed);
+        if (state.filter === "completed")
+          items = items.filter((t) => t.completed);
+        if (q) items = items.filter((t) => t.title.toLowerCase().includes(q));
+
+        items.forEach((todo) => {
+          const tpl = document.importNode($("#itemTemplate").content, true);
+          const li = tpl.querySelector("li");
+          li.dataset.id = todo.id;
+          tpl.querySelector(".toggle").checked = !!todo.completed;
+          tpl.querySelector(".title").textContent = todo.title;
+          const meta = [];
+          if (todo.due) {
+            const overdue =
+              !todo.completed &&
+              new Date(todo.due) < new Date(new Date().toDateString());
+            meta.push(
+              `Due: ${fmtDate(todo.due)}${overdue ? " (overdue)" : ""}`
+            );
+          }
+          meta.push(`Created: ${new Date(todo.createdAt).toLocaleString()}`);
+          tpl.querySelector(".meta").textContent = meta.join(" · ");
+          const badge = tpl.querySelector(".badge");
+          badge.textContent = priorityLabel(todo.priority || "medium");
+          badge.className =
+            "badge text-xs px-2 py-1 rounded-lg " +
+            (todo.priority === "high"
+              ? "bg-red-200 dark:bg-red-900/40"
+              : todo.priority === "low"
+              ? "bg-emerald-200 dark:bg-emerald-900/40"
+              : "bg-neutral-200 dark:bg-neutral-700");
+
+          // Checkbox
+          tpl.querySelector(".toggle").addEventListener("change", (e) => {
+            todo.completed = e.target.checked;
+            save();
+            recompute();
+            render();
+          });
+
+          // Edit
+          tpl
+            .querySelector(".edit")
+            .addEventListener("click", () => startEdit(li, todo));
+          li.addEventListener("dblclick", () => startEdit(li, todo));
+
+          // Delete
+          tpl.querySelector(".delete").addEventListener("click", () => {
+            state.todos = state.todos.filter((t) => t.id !== todo.id);
+            save();
+            recompute();
+            render();
+          });
+
+          // Drag & drop
+          li.addEventListener("dragstart", (e) => {
+            li.classList.add("drag-ghost");
+            e.dataTransfer.setData("text/plain", todo.id);
+            e.dataTransfer.effectAllowed = "move";
+          });
+          li.addEventListener("dragend", () =>
+            li.classList.remove("drag-ghost")
+          );
+          li.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            const draggingId = e.dataTransfer.getData("text/plain");
+            if (!draggingId || draggingId === todo.id) return;
+            const over = li;
+            const draggingIdx = state.todos.findIndex(
+              (t) => t.id === draggingId
+            );
+            const overIdx = state.todos.findIndex((t) => t.id === todo.id);
+            const rect = over.getBoundingClientRect();
+            const before = e.clientY - rect.top < rect.height / 2;
+            if (before && draggingIdx > overIdx) {
+              state.todos.splice(
+                overIdx,
+                0,
+                state.todos.splice(draggingIdx, 1)[0]
+              );
+              render();
+            } else if (!before && draggingIdx < overIdx) {
+              state.todos.splice(
+                overIdx + 1,
+                0,
+                state.todos.splice(draggingIdx, 1)[0]
+              );
+              render();
+            }
+          });
+
+          ul.appendChild(tpl);
+        });
+
+        recompute();
+      }
+
+      function startEdit(li, todo) {
+        const container = li.querySelector(".title");
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = todo.title;
+        input.className =
+          "w-full px-2 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-700 focus:outline-none focus:ring-2 focus:ring-blue-500";
+        container.replaceChildren(input);
+        input.focus();
+
+        const finish = (ok) => {
+          if (ok) {
+            const v = input.value.trim();
+            if (v) {
+              todo.title = v;
+            }
+          }
+          save();
+          render();
+        };
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") finish(true);
+          if (e.key === "Escape") finish(false);
+        });
+        input.addEventListener("blur", () => finish(true));
+      }
+
+      function addTodo() {
+        const title = $("#newTitle").value.trim();
+        if (!title) return;
+        state.todos.unshift({
+          id: uid(),
+          title,
+          due: $("#newDue").value || "",
+          priority: $("#newPriority").value || "medium",
+          completed: false,
+          createdAt: Date.now(),
+        });
+        $("#newTitle").value = "";
+        save();
+        render();
+      }
+
+      function exportJSON() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "todos.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function importJSON(file) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const imported = JSON.parse(reader.result);
+            if (imported && Array.isArray(imported.todos)) {
+              state.todos = imported.todos;
+              state.filter = imported.filter || "all";
+              state.search = imported.search || "";
+              save();
+              render();
+            } else {
+              alert("Invalid file format.");
+            }
+          } catch (err) {
+            alert("Failed to import: " + err.message);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ---- Event wiring ----
+      $("#addBtn").addEventListener("click", addTodo);
+      $("#newTitle").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") addTodo();
+      });
+      $$(".filterBtn").forEach((btn) =>
+        btn.addEventListener("click", () => {
+          state.filter = btn.dataset.filter;
+          save();
+          render();
+        })
+      );
+
+      $("#searchInput").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        save();
+        render();
+      });
+
+      $("#clearCompletedBtn").addEventListener("click", () => {
+        state.todos = state.todos.filter((t) => !t.completed);
+        save();
+        render();
+      });
+
+      $("#exportBtn").addEventListener("click", exportJSON);
+      $("#importInput").addEventListener("change", (e) => {
+        const f = e.target.files?.[0];
+        if (f) importJSON(f);
+        e.target.value = "";
+      });
+
+      // Init
+      load();
+      // Apply persisted search text
+      if (state.search) $("#searchInput").value = state.search;
+      render();
+    </script>
+  </body>
+</html>
